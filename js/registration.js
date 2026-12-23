@@ -1,3 +1,9 @@
+function escapeGuest(value) {
+    const text = document.createElement("span");
+    text.textContent = String(value ?? "");
+    return text.innerHTML;
+}
+
 // ================================
 // Hotel Staff Management - Lab 3
 // Customer Registration
@@ -17,16 +23,14 @@ const generateCustomerId = () => {
 };
 
 // -------------------------------
-// Generate Temporary PIN
-// -------------------------------
-
-const generatePin = () => {
-    return Math.floor(100000 + Math.random() * 900000);
-};
-
 
 // -------------------------------
-// Show / Hide PIN
+
+
+
+
+// -------------------------------
+
 // -------------------------------
 
 
@@ -40,7 +44,7 @@ const displayCustomers = () => {
     table.innerHTML = "";
 
     const customers =
-        JSON.parse(localStorage.getItem("customers")) || [];
+        JSON.parse(sessionStorage.getItem("customers")) || [];
 
     customers.forEach((customer, index) => {
 
@@ -48,27 +52,15 @@ const displayCustomers = () => {
 
 <tr class="border-t border-[#403327] text-center">
 
-    <td class="px-6 py-4">${customer.id}</td>
+    <td class="px-6 py-4">${escapeGuest(customer.id)}</td>
 
-    <td class="px-6 py-4">${customer.name}</td>
+    <td class="px-6 py-4">${escapeGuest(customer.name)}</td>
 
-    <td class="px-6 py-4">${customer.room}</td>
+    <td class="px-6 py-4">${escapeGuest(customer.room)}</td>
 
-    <td class="px-6 py-4">${customer.checkin}</td>
+    <td class="px-6 py-4">${escapeGuest(customer.checkin)}</td>
 
-    <td class="px-6 py-4">
-
-        <span id="pin-${index}">••••••</span>
-
-        <button
-            onclick="toggleCustomerPin(${index})"
-            class="ml-3 text-[#C8A96A] hover:text-yellow-300 transition">
-
-            <i class="fa-solid fa-eye"></i>
-
-        </button>
-
-    </td>
+    
 
 </tr>
 
@@ -78,25 +70,7 @@ const displayCustomers = () => {
 
 };
 
-const toggleCustomerPin = (index) => {
 
-    const customers =
-        JSON.parse(localStorage.getItem("customers")) || [];
-
-    const span =
-        document.getElementById(`pin-${index}`);
-
-    if (span.innerText === "••••••") {
-
-        span.innerText = customers[index].pin;
-
-    } else {
-
-        span.innerText = "••••••";
-
-    }
-
-};
 
 displayCustomers();
 
@@ -107,7 +81,6 @@ displayCustomers();
 const registerCustomer = () => {
 
     const id = generateCustomerId();
-    const pin = generatePin();
 
     const name = document.getElementById("name").value.trim();
     const email = document.getElementById("email").value.trim();
@@ -119,8 +92,7 @@ const registerCustomer = () => {
     const gender =
         document.querySelector('input[name="gender"]:checked');
 
-    const file =
-        document.getElementById("file");
+
 
     // -------------------------------
     // Validation
@@ -156,10 +128,7 @@ const registerCustomer = () => {
         return;
     }
 
-    if (file.files.length === 0) {
-        alert("Upload Government ID");
-        return;
-    }
+    
 
     if (address === "") {
         alert("Enter Address");
@@ -170,40 +139,18 @@ const registerCustomer = () => {
     // Customer Object
     // -------------------------------
 
-    const customer = {
-
-        id,
-
-        pin,
-
-        name,
-
-        email,
-
-        phone,
-
-        checkin,
-
-        gender: gender.value,
-
-        room,
-
-        file: file.files[0].name,
-
-        address
-
-    };
+    const customer = { id, name, room, checkin };
 
     // -------------------------------
     // Save to Local Storage
     // -------------------------------
 
     const customers =
-        JSON.parse(localStorage.getItem("customers")) || [];
+        JSON.parse(sessionStorage.getItem("customers")) || [];
 
     customers.push(customer);
 
-    localStorage.setItem(
+    sessionStorage.setItem(
         "customers",
         JSON.stringify(customers)
     );
@@ -224,14 +171,13 @@ const registerCustomer = () => {
     document.getElementById("checkin").value = "";
     document.getElementById("room").value = "";
     document.getElementById("address").value = "";
-    document.getElementById("file").value = "";
 
     document
         .querySelectorAll('input[name="gender"]')
         .forEach(r => r.checked = false);
 
     // -------------------------------
-    // New Customer ID & PIN
+    
     // -------------------------------
 
    

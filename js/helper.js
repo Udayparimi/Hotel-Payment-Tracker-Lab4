@@ -3,12 +3,12 @@
 // =============================
 
 function getPaymentsFromStorage() {
-    return JSON.parse(localStorage.getItem("payments")) || [];
+    return JSON.parse(sessionStorage.getItem("payments")) || [];
 }
 
 function calculateTotalRevenue() {
     const payments = getPaymentsFromStorage();
-    return payments.reduce((sum, p) => sum + parseFloat(p.amount || 0), 0);
+    return payments.filter(p => p.status === "Paid").reduce((sum, p) => sum + Number(p.amount || 0), 0);
 }
 
 function calculatePaidCount() {
@@ -51,7 +51,7 @@ function getMonthlyRevenue() {
             }
             
             if (monthName && monthlyData[monthName]) {
-                monthlyData[monthName].revenue += parseFloat(payment.amount || 0);
+                if (payment.status === "Paid") monthlyData[monthName].revenue += parseFloat(payment.amount || 0);
                 if (payment.status === 'Paid') {
                     monthlyData[monthName].paid++;
                 } else {
@@ -212,7 +212,7 @@ function updateAnalyticsPage() {
                     const activityItem = document.createElement('div');
                     activityItem.className = 'flex justify-between border-b border-[#403327] pb-4';
                     activityItem.innerHTML = `
-                        <span>Room ${payment.room} - ${payment.customer}</span>
+                        <span>Payment recorded</span>
                         <span class="${statusColor}">${formatCurrencyFull(payment.amount)}</span>
                     `;
                     recentActivityContainer.appendChild(activityItem);

@@ -1,3 +1,8 @@
+function escapePayment(value) {
+    const span = document.createElement("span");
+    span.textContent = String(value ?? "");
+    return span.innerHTML;
+}
 // =============================
 // Hotel Payment Tracker
 // Lab 4 - Complete CRUD with Local Storage
@@ -24,7 +29,7 @@ const paymentTable = document.getElementById("paymentTable");
 const searchInput = document.querySelector('input[placeholder="Search Customer..."]');
 
 // Store all payments
-let payments = JSON.parse(localStorage.getItem("payments")) || [];
+let payments = (JSON.parse(sessionStorage.getItem("payments")) || []).filter(p => /^[a-z0-9_-]+$/i.test(String(p.id ?? "")));
 let editingId = null;
 
 // =============================
@@ -36,7 +41,7 @@ function generateId() {
 }
 
 function updateSummaryCards() {
-    const totalRevenue = payments.reduce((sum, p) => sum + parseFloat(p.amount || 0), 0);
+    const totalRevenue = payments.filter(p => p.status === "Paid").reduce((sum, p) => sum + Number(p.amount || 0), 0);
     const paidCount = payments.filter(p => p.status === "Paid").length;
     const pendingCount = payments.filter(p => p.status === "Pending").length;
 
@@ -58,7 +63,7 @@ function updateSummaryCards() {
 }
 
 function savePayments() {
-    localStorage.setItem("payments", JSON.stringify(payments));
+    sessionStorage.setItem("payments", JSON.stringify(payments));
     updateSummaryCards();
     displayPayments();
     document.dispatchEvent(new CustomEvent('paymentsUpdated'));
@@ -96,8 +101,11 @@ cancelBtn.addEventListener("click", hideModal);
 // Display Payments
 // =============================
 
-function displayPayments(paymentsToDisplay = null) {
-    const displayList = paymentsToDisplay || payments;
+let activeStatus = "All";
+function displayPayments() {
+    const term = (searchInput?.value || "").trim().toLowerCase();
+    const displayList = payments.filter(p => (activeStatus === "All" || p.status === activeStatus)
+        && String(p.customer).toLowerCase().includes(term));
     paymentTable.innerHTML = "";
 
     if (displayList.length === 0) {
@@ -115,13 +123,13 @@ function displayPayments(paymentsToDisplay = null) {
         const statusColor = payment.status === "Paid" ? "bg-green-600" : "bg-yellow-600";
         paymentTable.innerHTML += `
             <tr class="border-t border-[#403327]">
-                <td class="p-5">${payment.customer}</td>
-                <td class="p-5">${payment.room}</td>
+                <td class="p-5">${escapePayment(payment.customer)}</td>
+                <td class="p-5">${escapePayment(payment.room)}</td>
                 <td class="p-5">₹${parseFloat(payment.amount).toLocaleString('en-IN')}</td>
                 <td class="p-5">
                     <div class="flex items-center gap-3">
                         <span class="${statusColor} px-4 py-1 rounded-full">
-                            ${payment.status}
+                            ${escapePayment(payment.status)}
                         </span>
                         <button class="text-[#C8A96A] hover:text-white text-sm" onclick="editPayment('${payment.id}')">
                             <i class="fa-solid fa-pen-to-square mr-1"></i>Edit
@@ -172,32 +180,13 @@ function deletePayment(id) {
 // Search Payments
 // =============================
 
-function searchPayments() {
-    const searchTerm = searchInput.value.toLowerCase();
-    if (searchTerm === "") {
-        displayPayments();
-        return;
-    }
-
-    const filtered = payments.filter(p => 
-        p.customer.toLowerCase().includes(searchTerm)
-    );
-    displayPayments(filtered);
-}
+function searchPayments() { displayPayments(); }
 
 // =============================
 // Filter by Status
 // =============================
 
-function filterByStatus(selectedStatus) {
-    if (selectedStatus === "All") {
-        displayPayments();
-        return;
-    }
-
-    const filtered = payments.filter(p => p.status === selectedStatus);
-    displayPayments(filtered);
-}
+function filterByStatus(selectedStatus) { activeStatus = selectedStatus; displayPayments(); }
 
 // =============================
 // Add or Update Payment
@@ -207,7 +196,7 @@ saveBtn.addEventListener("click", () => {
     if (
         customer.value === "" ||
         room.value === "" ||
-        amount.value === "" ||
+        !Number.isFinite(Number(amount.value)) || Number(amount.value) <= 0 ||
         paymentDate.value === ""
     ) {
         alert("Please fill all fields.");
