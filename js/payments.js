@@ -5,7 +5,7 @@ function escapePayment(value) {
 }
 // =============================
 // Hotel Payment Tracker
-// Lab 4 - Complete CRUD with Local Storage
+// Lab 4 - Complete CRUD with Session Storage
 // =============================
 
 // Modal Elements
@@ -40,31 +40,10 @@ function generateId() {
     return Date.now().toString(36) + Math.random().toString(36).substr(2);
 }
 
-function updateSummaryCards() {
-    const totalRevenue = payments.filter(p => p.status === "Paid").reduce((sum, p) => sum + Number(p.amount || 0), 0);
-    const paidCount = payments.filter(p => p.status === "Paid").length;
-    const pendingCount = payments.filter(p => p.status === "Pending").length;
-
-    const cards = document.querySelectorAll('.dashboard-card');
-    
-    if (cards.length >= 3) {
-        // Card 0: Total Revenue
-        const card0P = cards[0].querySelector('p');
-        if (card0P) card0P.textContent = `₹${totalRevenue.toLocaleString('en-IN')}`;
-        
-        // Card 1: Paid
-        const card1P = cards[1].querySelector('p');
-        if (card1P) card1P.textContent = paidCount;
-        
-        // Card 2: Pending
-        const card2P = cards[2].querySelector('p');
-        if (card2P) card2P.textContent = pendingCount;
-    }
-}
+function updateSummaryCards() { displayPayments(); }
 
 function savePayments() {
     sessionStorage.setItem("payments", JSON.stringify(payments));
-    updateSummaryCards();
     displayPayments();
     document.dispatchEvent(new CustomEvent('paymentsUpdated'));
 }
@@ -81,7 +60,7 @@ openModal.addEventListener("click", () => {
     paymentDate.value = new Date().toISOString().split('T')[0];
     status.value = "Paid";
     saveBtn.textContent = "Add Payment";
-    document.querySelector('.flex.justify-between.items-center h2').textContent = "Add Payment";
+    modal.querySelector('h2').textContent = "Add Payment";
     modal.classList.remove("hidden");
 });
 
@@ -105,14 +84,17 @@ let activeStatus = "All";
 function displayPayments() {
     const term = (searchInput?.value || "").trim().toLowerCase();
     const displayList = payments.filter(p => (activeStatus === "All" || p.status === activeStatus)
-        && String(p.customer).toLowerCase().includes(term));
+        && [p.customer, p.room].some(v => String(v).toLowerCase().includes(term))
+        && (!document.querySelector("#paidOn").value ||
+            String(p.paymentDate).slice(0,10) === document.querySelector("#paidOn").value));
+    sortVisible(displayList);
     paymentTable.innerHTML = "";
 
     if (displayList.length === 0) {
         paymentTable.innerHTML = `
             <tr>
                 <td colspan="4" class="text-center p-8 text-gray-400">
-                    No payments added yet.
+                    No matching payments. Check filters or add a payment.
                 </td>
             </tr>
         `;
@@ -160,7 +142,7 @@ function editPayment(id) {
     paymentDate.value = payment.paymentDate || new Date().toISOString().split('T')[0];
     status.value = payment.status;
     
-    document.querySelector('.flex.justify-between.items-center h2').textContent = "Edit Payment";
+    modal.querySelector('h2').textContent = "Edit Payment";
     saveBtn.textContent = "Update Payment";
     modal.classList.remove("hidden");
 }
@@ -236,7 +218,7 @@ saveBtn.addEventListener("click", () => {
     status.value = "Paid";
     editingId = null;
     saveBtn.textContent = "Add Payment";
-    document.querySelector('.flex.justify-between.items-center h2').textContent = "Add Payment";
+    modal.querySelector('h2').textContent = "Add Payment";
 
     hideModal();
 });
@@ -264,4 +246,14 @@ window.addEventListener("click", (e) => {
 // =============================
 
 displayPayments();
-updateSummaryCards();
+function sortVisible(list) {
+    const order = document.querySelector("#sortBy").value;
+    if (order === "guest") list.sort((a,b) => String(a.customer).localeCompare(String(b.customer)));
+    else if (order === "amount") list.sort((a,b) => Number(b.amount) - Number(a.amount));
+    else list.sort((a,b) => String(b.paymentDate || "").localeCompare(String(a.paymentDate || "")));
+}
+document.querySelector("#sortBy").addEventListener("change", () => displayPayments());
+document.querySelector("#paidOn")?.addEventListener("change", () => displayPayments());
+document.querySelector("#paymentState").addEventListener("change", event => {
+    filterByStatus(event.target.value);
+});

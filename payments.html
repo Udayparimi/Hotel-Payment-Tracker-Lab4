@@ -19,6 +19,7 @@
 
     <link rel="stylesheet" href="css/style.css">
 
+    <link rel="stylesheet" href="ledger.css">
 </head>
 
 <body class="bg-[#14110F] text-[#F5E6C8]">
@@ -33,7 +34,7 @@
 
                 HotelPay
 
-            </h1>īī
+            </h1>
 
             <ul class="flex gap-10">
 
@@ -65,13 +66,13 @@
 
                 <h1 class="text-4xl font-bold">
 
-                    Payment Dashboard
+                    Guest payments
 
                 </h1>
 
                 <p class="text-gray-400 mt-2">
 
-                    Manage hotel payment records
+                    Local demo · Use fictional guest details
 
                 </p>
 
@@ -89,78 +90,22 @@
 
         </div>
 
-        <!-- SUMMARY CARDS -->
-
-        <section class="grid md:grid-cols-3 gap-8 mb-12">
-
-            <div class="dashboard-card bg-[#221D19] border border-[#403327] rounded-2xl p-8">
-
-                <i class="fa-solid fa-wallet text-3xl text-[#C8A96A]"></i>
-
-                <h2 class="mt-6 text-gray-400">
-
-                    Total Revenue
-
-                </h2>
-
-                <p class="text-4xl font-bold mt-3">
-
-                    ₹15,20,000
-
-                </p>
-
-            </div>
-
-            <div class="dashboard-card bg-[#221D19] border border-[#403327] rounded-2xl p-8">
-
-                <i class="fa-solid fa-circle-check text-3xl text-green-400"></i>
-
-                <h2 class="mt-6 text-gray-400">
-
-                    Paid
-
-                </h2>
-
-                <p class="text-4xl font-bold mt-3">
-
-                    218
-
-                </p>
-
-            </div>
-
-            <div class="dashboard-card bg-[#221D19] border border-[#403327] rounded-2xl p-8">
-
-                <i class="fa-solid fa-clock text-3xl text-yellow-400"></i>
-
-                <h2 class="mt-6 text-gray-400">
-
-                    Pending
-
-                </h2>
-
-                <p class="text-4xl font-bold mt-3">
-
-                    14
-
-                </p>
-
-            </div>
-
-        </section>
-
-        <!-- SEARCH -->
-
-        <div class="mb-8">
-
-            <input
-
-                type="text"
-
-                placeholder="Search Customer..."
-
-                class="w-full bg-[#221D19] border border-[#403327] rounded-xl px-5 py-4">
-
+        <section class="shift-cards" aria-label="Matching totals">
+  <div><span>Collected</span><b id="paidValue">—</b></div>
+  <div><span>Pending</span><b id="openValue">—</b></div>
+  <div><span>Total billed</span><b id="billValue">—</b></div>
+</section>
+        <div class="shift-controls">
+          <input type="search" aria-label="Guest or room" placeholder="Search Customer...">
+          <select id="paymentState" aria-label="Payment status">
+            <option value="All">All statuses</option><option>Paid</option><option>Pending</option>
+          </select>
+          <input type="date" aria-label="Filter by payment date" id="paidOn">
+          <select id="sortBy" aria-label="Order transactions">
+            <option value="default">Latest first</option>
+            <option value="guest">Guest A–Z</option>
+            <option value="amount">Highest amount</option>
+          </select>
         </div>
 
         <!-- TABLE -->
@@ -217,7 +162,7 @@
                 Add Payment 
             </h2>
 
-            <button id="closeModal">
+            <button id="closeModal" aria-label="Close payment form">
                 <i class="fa-solid fa-xmark text-2xl"></i>
             </button>
 
@@ -263,7 +208,12 @@
                     id="amount"
                     type="number"
                     class="w-full bg-[#14110F] border border-[#403327] rounded-xl px-5 py-4"
-                    placeholder="Enter Amount">
+                    placeholder="Enter Amount" step="0.01" min="0.01">
+            </div>
+            <div>
+                <label for="paymentDate" class="block mb-2">Payment date</label>
+                <input id="paymentDate" type="date" required
+                       class="w-full bg-[#14110F] border border-[#403327] rounded-xl px-5 py-4">
 
             </div>
 
