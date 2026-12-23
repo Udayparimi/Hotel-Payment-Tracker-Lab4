@@ -4,7 +4,7 @@
 
 <a href="docs/review/desktop.webp"><img width="75%" src="docs/review/desktop.webp" alt="Guest ledger with paid and pending sample transactions"></a> <a href="docs/review/mobile.webp"><img width="22%" src="docs/review/mobile.webp" alt="Guest ledger with paid and pending sample transactions on a phone"></a>
 
-*Fictional payment records in a local browser demo · [Desktop](docs/review/desktop.webp) · [Mobile](docs/review/mobile.webp)*
+*Local demo with fictional guests. ₹600 paid and ₹350 pending make ₹950 billed · [Desktop](docs/review/desktop.webp) · [Mobile](docs/review/mobile.webp)*
 
 ## How it works
 
