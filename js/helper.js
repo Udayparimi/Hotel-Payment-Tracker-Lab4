@@ -1,235 +1,115 @@
-// =============================
-// Helper Functions for Reports and Analytics
-// =============================
-
-function getPaymentsFromStorage() {
-    return JSON.parse(sessionStorage.getItem("payments")) || [];
+function loadPayments() {
+  return JSON.parse(sessionStorage.getItem("payments") || "[]");
 }
 
-function calculateTotalRevenue() {
-    const payments = getPaymentsFromStorage();
-    return payments.filter(p => p.status === "Paid").reduce((sum, p) => sum + Number(p.amount || 0), 0);
+// One source snapshot per render. Never treat a failed request as a zero balance.
+const report = document.querySelector("#statement");
+const currency = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" });
+const money = cents => currency.format(cents / 100);
+function add(parent, tag, text) {
+  const child = document.createElement(tag);
+  if (text !== undefined) child.textContent = text;
+  parent.append(child);
+  return child;
 }
 
-function calculatePaidCount() {
-    const payments = getPaymentsFromStorage();
-    return payments.filter(p => p.status === "Paid").length;
-}
-
-function calculatePendingCount() {
-    const payments = getPaymentsFromStorage();
-    return payments.filter(p => p.status === "Pending").length;
-}
-
-function calculateUniqueCustomers() {
-    const payments = getPaymentsFromStorage();
-    const uniqueCustomers = new Set(payments.map(p => p.customer));
-    return uniqueCustomers.size;
-}
-
-function getMonthlyRevenue() {
-    const payments = getPaymentsFromStorage();
-    const monthlyData = {};
-    const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-    
-    months.forEach(month => {
-        monthlyData[month] = {
-            revenue: 0,
-            paid: 0,
-            pending: 0
-        };
-    });
-
-    payments.forEach(payment => {
-        try {
-            let monthName = null;
-            
-            if (payment.paymentDate) {
-                const date = new Date(payment.paymentDate);
-                const monthIndex = date.getMonth();
-                monthName = months[monthIndex];
-            }
-            
-            if (monthName && monthlyData[monthName]) {
-                if (payment.status === "Paid") monthlyData[monthName].revenue += parseFloat(payment.amount || 0);
-                if (payment.status === 'Paid') {
-                    monthlyData[monthName].paid++;
-                } else {
-                    monthlyData[monthName].pending++;
-                }
-            }
-        } catch (error) {
-            console.log('Error processing payment date:', error);
-        }
-    });
-
-    return monthlyData;
-}
-
-function getRecentPayments(limit = 10) {
-    const payments = getPaymentsFromStorage();
-    return payments.slice(-limit).reverse();
-}
-
-function formatCurrency(amount) {
-    const num = parseFloat(amount || 0);
-    if (num >= 100000) {
-        return '₹' + (num / 100000).toFixed(1) + 'L';
+function summarize(rows) {
+  const result = { collected: 0, pending: 0, paidCount: 0 };
+  for (const row of rows) {
+    const amount = Math.round(Number(row.amount) * 100);
+    if (!Number.isSafeInteger(amount) || amount <= 0 || !["Paid", "Pending"].includes(row.status)) {
+      throw new Error("Invalid payment");
     }
-    return '₹' + num.toLocaleString('en-IN');
+    if (row.status === "Paid") {
+      result.collected += amount;
+      result.paidCount++;
+    } else result.pending += amount;
+  }
+  if (!Number.isSafeInteger(result.collected + result.pending)) throw new Error("Total out of range");
+  return result;
 }
 
-function formatCurrencyFull(amount) {
-    const num = parseFloat(amount || 0);
-    return '₹' + num.toLocaleString('en-IN');
+function month(row) {
+  const value = String(row.paymentDate || "").slice(0, 7);
+  return /^\d{4}-(0[1-9]|1[0-2])$/.test(value) ? value : "Undated";
 }
 
-function calculatePaymentPercentage(paid, total) {
-    if (total === 0) return 0;
-    return Math.round((paid / total) * 100);
+function table(parent, caption, headers, rows) {
+  const area = add(parent, "div");
+  area.className = "statement-scroll";
+  area.tabIndex = 0;
+  area.setAttribute("role", "region");
+  area.setAttribute("aria-label", caption);
+  const table = add(area, "table");
+  add(table, "caption", caption);
+  const header = table.createTHead().insertRow();
+  headers.forEach(title => { add(header, "th", title).scope = "col"; });
+  const body = table.createTBody();
+  for (const values of rows) {
+    const row = body.insertRow();
+    for (const value of values) row.insertCell().textContent = value;
+  }
 }
 
-function updateReportsPage() {
-    try {
-        const payments = getPaymentsFromStorage();
-        const totalRevenue = calculateTotalRevenue();
-        const paidCount = calculatePaidCount();
-        const pendingCount = calculatePendingCount();
-        const uniqueCustomers = calculateUniqueCustomers();
-        const monthlyData = getMonthlyRevenue();
-        const totalPayments = payments.length;
-        const paidPercentage = calculatePaymentPercentage(paidCount, totalPayments);
-        const pendingPercentage = 100 - paidPercentage;
-
-        // Update summary cards
-        const reportsRevenue = document.getElementById('reportsRevenue');
-        if (reportsRevenue) reportsRevenue.textContent = formatCurrency(totalRevenue);
-
-        const reportsCustomers = document.getElementById('reportsCustomers');
-        if (reportsCustomers) reportsCustomers.textContent = uniqueCustomers;
-
-        const reportsPaid = document.getElementById('reportsPaid');
-        if (reportsPaid) reportsPaid.textContent = paidCount;
-
-        const reportsPending = document.getElementById('reportsPending');
-        if (reportsPending) reportsPending.textContent = pendingCount;
-
-        // Update monthly revenue table
-        const tbody = document.getElementById('reportsTableBody');
-        if (tbody) {
-            tbody.innerHTML = '';
-            const monthEntries = Object.entries(monthlyData);
-            monthEntries.forEach(([month, data]) => {
-                if (data.revenue > 0 || data.paid > 0 || data.pending > 0) {
-                    const row = document.createElement('tr');
-                    row.className = 'border-t border-[#403327]';
-                    row.innerHTML = `
-                        <td class="p-5">${month}</td>
-                        <td class="p-5">${formatCurrencyFull(data.revenue)}</td>
-                        <td class="p-5">${data.paid}</td>
-                        <td class="p-5">${data.pending}</td>
-                    `;
-                    tbody.appendChild(row);
-                }
-            });
-        }
-
-        // Update payment status progress bars
-        const paidProgressReport = document.getElementById('paidProgressReport');
-        const pendingProgressReport = document.getElementById('pendingProgressReport');
-        const paidPercentageReport = document.getElementById('paidPercentageReport');
-        const pendingPercentageReport = document.getElementById('pendingPercentageReport');
-
-        if (paidProgressReport) paidProgressReport.style.width = `${paidPercentage}%`;
-        if (pendingProgressReport) pendingProgressReport.style.width = `${pendingPercentage}%`;
-        if (paidPercentageReport) paidPercentageReport.textContent = `${paidPercentage}%`;
-        if (pendingPercentageReport) pendingPercentageReport.textContent = `${pendingPercentage}%`;
-    } catch (error) {
-        console.log('Error updating reports page:', error);
+function render(rows) {
+  const { collected, pending, paidCount } = summarize(rows);
+  report.replaceChildren();
+  if (!rows.length) {
+    add(report, "h2", "No payments recorded");
+    add(report, "p", "Your first payment will populate this view.");
+    add(report, "a", "Open payments →").href = "payments.html";
+    return;
+  }
+  const cards = add(report, "dl");
+  for (const [name, value] of [["Collected", money(collected)], ["Pending", money(pending)],
+    ["Billed", money(collected + pending)], ["Paid records", paidCount + " of " + rows.length]]) {
+    const group = add(cards, "div");
+    add(group, "dt", name);
+    add(group, "dd", value);
+  }
+  const months = [...new Set(rows.map(month))].sort().reverse();
+  if (months[0] === "Undated") months.push(months.shift());
+  const buckets = months.map(key => {
+    const entries = rows.filter(row => month(row) === key);
+    return { key, ...summarize(entries), count: entries.length };
+  });
+  if (report.dataset.view === "analytics") {
+    add(report, "h2", "Collection progress");
+    add(report, "p", "Collected as a share of billed value · INR");
+    for (const bucket of buckets) {
+      const total = bucket.collected + bucket.pending;
+      const line = add(report, "label");
+      add(line, "span", bucket.key);
+      const bar = add(line, "progress");
+      bar.max = total;
+      bar.value = bucket.collected;
+      add(line, "span", (100 * bar.value / total).toFixed(1) + "%");
     }
+    const recent = [...rows].reverse().sort((a, b) =>
+      String(b.paymentDate || "").localeCompare(String(a.paymentDate || ""))).slice(0, 10);
+    table(report, "Recent payments", ["Date", "Customer", "Status", "Amount"],
+      recent.map(row => [row.paymentDate?.slice(0, 10) || "Undated", row.customer, row.status, money(Math.round(row.amount * 100))]));
+  } else {
+    table(report, "Monthly balances", ["Month", "Records", "Collected", "Pending", "Billed"],
+      buckets.map(b => [b.key, b.count, money(b.collected), money(b.pending), money(b.collected + b.pending)]));
+    const due = rows.filter(row => row.status === "Pending").sort((a,b) => b.amount - a.amount);
+    if (due.length) table(report, "Outstanding payments", ["Customer", "Room", "Amount"],
+      due.map(row => [row.customer, row.room, money(Math.round(row.amount * 100))]));
+    else add(report, "p", "All recorded payments are settled.");
+  }
 }
 
-function updateAnalyticsPage() {
-    try {
-        const payments = getPaymentsFromStorage();
-        const totalRevenue = calculateTotalRevenue();
-        const paidCount = calculatePaidCount();
-        const pendingCount = calculatePendingCount();
-        const uniqueCustomers = calculateUniqueCustomers();
-        const monthlyData = getMonthlyRevenue();
-        const recentPayments = getRecentPayments(10);
-
-        // Update KPI cards
-        const analyticsPaid = document.getElementById('analyticsPaid');
-        if (analyticsPaid) analyticsPaid.textContent = paidCount;
-
-        const analyticsPending = document.getElementById('analyticsPending');
-        if (analyticsPending) analyticsPending.textContent = pendingCount;
-
-        const analyticsRevenue = document.getElementById('analyticsRevenue');
-        if (analyticsRevenue) analyticsRevenue.textContent = formatCurrency(totalRevenue);
-
-        const analyticsCustomers = document.getElementById('analyticsCustomers');
-        if (analyticsCustomers) analyticsCustomers.textContent = uniqueCustomers;
-
-        // Update Monthly Revenue Chart
-        const monthlyRevenueChart = document.getElementById('monthlyRevenueChart');
-        if (monthlyRevenueChart) {
-            monthlyRevenueChart.innerHTML = '';
-            
-            const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-            const monthlyRevenues = Object.entries(monthlyData);
-            const maxRevenue = Math.max(...monthlyRevenues.map(([_, data]) => data.revenue), 1);
-            
-            monthlyRevenues.forEach(([monthFull, data], index) => {
-                const percentage = (data.revenue / maxRevenue) * 100;
-                const heightPx = Math.max(percentage / 100 * 256, 20);
-                
-                const monthShort = monthNames[new Date(`${monthFull} 1`).getMonth()];
-                
-                const barDiv = document.createElement('div');
-                barDiv.className = 'flex flex-col items-center gap-3';
-                barDiv.innerHTML = `
-                    <div class="bg-[#C8A96A] w-10 rounded" style="height: ${heightPx}px;"></div>
-                    <span>${monthShort}</span>
-                `;
-                monthlyRevenueChart.appendChild(barDiv);
-            });
-        }
-
-        // Update Recent Activity
-        const recentActivityContainer = document.getElementById('recentActivityContainer');
-        if (recentActivityContainer) {
-            recentActivityContainer.innerHTML = '';
-            
-            if (recentPayments.length === 0) {
-                const emptyDiv = document.createElement('div');
-                emptyDiv.textContent = 'No recent activity';
-                recentActivityContainer.appendChild(emptyDiv);
-            } else {
-                recentPayments.forEach(payment => {
-                    const statusColor = payment.status === 'Paid' ? 'text-green-400' : 'text-yellow-400';
-                    const activityItem = document.createElement('div');
-                    activityItem.className = 'flex justify-between border-b border-[#403327] pb-4';
-                    activityItem.innerHTML = `
-                        <span>Payment recorded</span>
-                        <span class="${statusColor}">${formatCurrencyFull(payment.amount)}</span>
-                    `;
-                    recentActivityContainer.appendChild(activityItem);
-                });
-            }
-        }
-    } catch (error) {
-        console.log('Error updating analytics page:', error);
-    }
+async function refresh() {
+  report.setAttribute("aria-busy", "true");
+  try {
+    render(await loadPayments());
+  } catch {
+    report.replaceChildren();
+    add(report, "p", "Payments could not be read. Check the data source and retry.").setAttribute("role", "alert");
+    add(report, "button", "Try again").onclick = refresh;
+  } finally {
+    report.setAttribute("aria-busy", "false");
+  }
 }
+window.addEventListener("pageshow", refresh);
 
-// Listen for payment updates
-document.addEventListener('paymentsUpdated', () => {
-    if (window.location.pathname.includes('reports')) {
-        updateReportsPage();
-    }
-    if (window.location.pathname.includes('analytics')) {
-        updateAnalyticsPage();
-    }
-});
